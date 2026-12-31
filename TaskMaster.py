@@ -1,5 +1,7 @@
 import json
 import os
+import shutil
+import tempfile
 from datetime import datetime
 
 # Function to clear the screen
@@ -10,9 +12,23 @@ def clear_screen():
 def create_task_manager():
     clear_screen()
     task_manager = {"tasks": []}
-    with open("task_manager.json", "w") as file:
-        json.dump(task_manager, file)
+    try:
+        with open("task_manager.json", "x") as file:
+            json.dump(task_manager, file)
+    except FileExistsError:
+        print("task_manager.json already exists. Your tasks were left unchanged.")
+        return
     print("The task management system has been created.")
+
+# Finish writing on the same filesystem before replacing the current task list.
+def save_task_manager(task_manager):
+    path = os.path.realpath("task_manager.json")
+    with tempfile.TemporaryDirectory(dir=os.path.dirname(path)) as directory:
+        updated = os.path.join(directory, "task_manager.json")
+        with open(updated, "x") as file:
+            json.dump(task_manager, file)
+        shutil.copymode(path, updated)
+        os.replace(updated, path)
 
 # Function to add a task
 def add_task():
@@ -32,11 +48,12 @@ def add_task():
             "priority": task_priority,
             "status": "Open"
         })
-        with open("task_manager.json", "w") as file:
-            json.dump(task_manager, file)
+        save_task_manager(task_manager)
         print("The task has been added.")
     except FileNotFoundError:
         print("The task management system was not found.")
+    except OSError as error:
+        print(f"Could not save tasks: {error}")
 
 # Function to view all tasks
 def view_tasks():
@@ -61,13 +78,14 @@ def update_task_status():
         if 0 <= task_index < len(task_manager["tasks"]):
             new_status = input("Enter the new status of the task (Open/In Progress/Done): ")
             task_manager["tasks"][task_index]["status"] = new_status
-            with open("task_manager.json", "w") as file:
-                json.dump(task_manager, file)
+            save_task_manager(task_manager)
             print("The task status has been updated.")
         else:
             print("Invalid task number.")
     except FileNotFoundError:
         print("The task management system was not found.")
+    except OSError as error:
+        print(f"Could not save tasks: {error}")
 
 # Main menu of the application
 def main_menu():
